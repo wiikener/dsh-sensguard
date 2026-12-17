@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SensGuard",
+    "description": "Masking and final assembly are both purely local: python/local_tool.py reads a local plaintext file, writes a masked draft file, then reads the draft, restores the real values locally from the mapping, and writes a final file. No model, no provider, no network is involved in either step; plaintext stays in local files and is never echoed back. Placeholders are shape/order/magnitude preserving so grouping, sorting and amount comparisons still work; the mapping and keys never leave the machine. A modified, missing or forged placeholder is reported as a restore failure and kept byte-for-byte, never guessed. Also exposes two low-level callable nodes (sensguard_before_send / sensguard_after_receive) and an optional, non-enforced transparent chat adapter."
+  }
+}

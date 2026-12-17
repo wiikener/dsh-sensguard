@@ -1,0 +1,16 @@
+{
+  "_comment": "SensGuard 本机配置，不会上传、不会随请求外发。0.5.0：主交付是 python/local_tool.py 的纯本地脱敏/组装（零模型、零 provider、零网络，模型不参与）；这里的透明 adapter 只是可选 chat 旁路，默认 forceDefaultModel=false，不再强制改宿主默认模型、也不再绑定某个模型 provider 作为保护依据。启用 adapter 时请求在本地逐块脱敏并自检通过后才会交给上游（fail-closed）。",
+  "enabled": true,
+  "providerId": "sensguard",
+  "displayName": "SensGuard 本地脱敏",
+  "upstreamProvider": "deepseek-account",
+  "failClosed": true,
+  "forceDefaultModel": false,
+  "selftestModel": "deepseek-flash",
+  "mirrorModels": [
+    {
+      "id": "deepseek-flash",
+      "name": "DeepSeek Flash（SensGuard 脱敏）"
+    }
+  ]
+}

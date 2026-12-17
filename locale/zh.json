@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "SensGuard 本地脱敏",
+    "description": "脱敏（mask）与最终组装（assemble）都在本机完成：python/local_tool.py 读取本地明文文件、写成脱敏稿文件，再读脱敏稿、在本机按映射还原成真实值、写成最终稿文件。全程零模型、零 provider、零网络，模型不参与这两步，明文只落本机文件、不回显。占位符保形、保序、同量级，分组/排序/金额比较仍可用；映射表与密钥只留在本机。占位符被改写、缺失或伪造时一律标记「还原失败」并原样保留，绝不猜测还原。另提供两个底层可调用节点（sensguard_before_send / sensguard_after_receive）与可选、默认不强制的透明 chat adapter。"
+  }
+}

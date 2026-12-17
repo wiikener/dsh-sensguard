@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.codex-backup-*
+.DS_Store
+.sensguard_state/
+.sg_state/
+node_modules/

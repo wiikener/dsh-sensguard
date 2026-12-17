@@ -1,0 +1,153 @@
+{
+  "_notice": "通用默认清单。第 7 节 6 项生产化事项已由工程师定稿（见 README.md 第 7 节），全部以『可还原』为硬约束、脱敏优先。补充两项硬约束（用户 2026-11-13 追加）：①『一次完成后下一次的指代要会变化』→ 每轮随机 salt，同一真实值跨轮得到不同的 MASK 与 CHK；②『脱敏的数据只对本次还原』→ 轮次隔离、还原成功后销毁本轮映射、不复用稳定假名。清单已确认（2026-11-13，数据 Owner 在本次会话中确认这 11 类通用分类纳入清单，全部 confirmed=true）；但每类的 pattern/白名单/具体业务边界仍可由 Owner 按需收窄或扩展——本文件不编造任何业务数据。仍在运行期内校验：enabled=false 的类型不会生效，pattern 为空的字面量类型需提供本地 dictionary_file，否则禁用并告警。",
+  "_language": "已决策：Python 3.10+ 标准库为主（零第三方依赖也能跑）；可选本机已装的 cryptography(AES-GCM)，缺失时自动回退 stdlib 认证加密。该包可离线安装（本地 wheel / 缓存，不需运行时联网），见 requirements-optional.txt。",
+  "_dataflow": "已决策（『还是要本地』）：100% 本地闭环。脱敏、映射表、密钥、还原全在本机；大模型只接本地端点（Ollama / llama.cpp / 本地 OpenAI 兼容服务）。『可以上网』仅用于本机装配加密库与查阅资料，不改变数据不出本机的架构，绝不把数据发云端。",
+  "_llm": "接口契约已定：插件零网络请求，llm_call 由调用方注入；默认强制本地端点（出口管控，见 llm.enforce_local）。具体 provider/model/base_url 由宿主注入，不编造。",
+  "_restore_guarantee": "全部决策以『本轮可还原』为硬约束：持久/进程内主密钥 + 每轮随机 salt 随本轮映射表一起加密落盘（可选）→ 本轮内即使进程重启仍可精确还原；轮次结束（还原成功/explicit end_round/TTL/开启下一轮）即销毁本轮映射，之后不可还原、也无法反推其它轮次。脱敏优先：真实值/映射表/密钥绝不进入出参 payload，模型侧只见假值。",
+
+  "types": [
+    {
+      "name": "EMAIL", "kind": "identifier", "enabled": true, "confirmed": true,
+      "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+      "priority": 10, "mask_template": "u{id}@example.invalid",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：是否包含企业邮箱域名（域名本身可能敏感）"
+    },
+    {
+      "name": "PHONE_CN", "kind": "identifier", "enabled": true, "confirmed": true,
+      "pattern": "(?<!\\d)1[3-9]\\d{9}(?!\\d)",
+      "priority": 20, "mask_template": "139{id4}{id4}",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：是否含座机/国际号/虚拟号"
+    },
+    {
+      "name": "ID_CARD_CN", "kind": "identifier", "enabled": true, "confirmed": true,
+      "pattern": "(?<!\\d)\\d{17}[0-9Xx](?!\\d)",
+      "priority": 30, "mask_template": "1101011990{id8}",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：是否属实需要采集；建议默认关闭"
+    },
+    {
+      "name": "BANK_CARD", "kind": "identifier", "enabled": true, "confirmed": true,
+      "pattern": "(?<!\\d)\\d{16,19}(?!\\d)",
+      "priority": 25, "mask_template": "6222{id12}",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：与 ID_CARD/订单号可能冲突，需业务白名单"
+    },
+    {
+      "name": "DATE", "kind": "datetime", "enabled": true, "confirmed": true,
+      "pattern": "(?<!\\d)(20\\d{2})([-/])(\\d{2})\\2(\\d{2})(?!\\d)",
+      "priority": 40, "mask_template": "shift",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：日期是否属敏感（有时仅需脱敏，不需保序）；偏移天数由本轮 salt 决定"
+    },
+    {
+      "name": "AMOUNT", "kind": "numeric", "enabled": true, "confirmed": true,
+      "pattern": "(?:¥|RMB|CNY\\s*)?\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+\\.\\d{2}\\s*(?:元|万元|亿元)?",
+      "priority": 50, "mask_template": "order_preserving",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：金额精度、币种；派生计算请走 ⟦CALC:...⟧ 锚定（见 analysis.derived_strategy）"
+    },
+    {
+      "name": "CUSTOMER_ID", "kind": "identifier", "enabled": true, "confirmed": true,
+      "pattern": "(?:CUST|KH|CLIENT)-[A-Z0-9-]{4,}",
+      "priority": 60, "mask_template": "DEMO-{id4}",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：真实业务主键格式；此处 DEMO- 为演示用虚构前缀"
+    },
+    {
+      "name": "PERSON_NAME", "kind": "literal", "enabled": true, "confirmed": true,
+      "pattern": null, "dictionary": [], "dictionary_file": null,
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：把业务姓名字典写入本地 dictionary_file（每行一个词，# 开头为注释；可参考同目录 names.txt 模板），并置 enabled=true / confirmed=true 后生效；文件只在本机读取、绝不上传。正则不可靠，词典缺失时保持禁用。"
+    },
+    {
+      "name": "SECRET", "kind": "literal", "enabled": false, "confirmed": true,
+      "pattern": null, "dictionary": [], "dictionary_file": null,
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：API Key / 合同号 / 项目代号 / 内部系统名等，写入本地 dictionary_file 并置 enabled=true；词典缺失时保持禁用。"
+    },
+    {
+      "name": "IP_ADDR", "kind": "identifier", "enabled": false, "confirmed": true,
+      "pattern": "(?<!\\d)(?:\\d{1,3}\\.){3}\\d{1,3}(?!\\d)",
+      "priority": 15, "mask_template": "10.{oct}.{oct}.{oct}",
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：内网 IP 是否敏感；注意与版本号冲突"
+    },
+    {
+      "name": "CUSTOM_REGEX", "kind": "custom", "enabled": false, "confirmed": true,
+      "pattern": null,
+      "_todo": "已确认纳入清单（2026-11-13 Owner 确认）；边界：预留扩展位，业务方填入自有正则 + mask_template"
+    }
+  ],
+
+  "policy": {
+    "sensitivity_policy": "fail_closed",
+    "_sp_note": "已决策（脱敏优先）：fail_closed = confirmed=false 只告警、仍照常匹配脱敏——宁可多脱敏，不可漏脱敏。可选 strict_confirmed（仅脱敏 confirmed=true 项）不推荐，会漏脱敏；启用时 report 会明确告警。",
+    "confirmed_blocks_masking": false
+  },
+
+  "placeholder": {
+    "style": "analytic",
+    "_style_note": "analytic = 内嵌保形伪值，模型可直接分析（默认，满足『合理给模型能分析』）；opaque = 纯锚点 ⟦SG:TYPE:ID:REDACTED:CHK⟧，最保守但不带量级信息。",
+    "prefix": "SG",
+    "id_width": 4,
+    "checksum": true,
+    "_checksum_note": "CHK = HMAC-SHA256(本轮会话密钥, 'TYPE:ID:MASK') 前4位hex大写。本轮会话密钥 = HMAC(主密钥, 'sensguard/session-v2' || session_id || 本轮随机16字节salt)。因每轮 salt 不同，同一真实值跨轮得到不同 MASK/CHK（『下一次的指代要会变化』）；模型无法伪造；TYPE/ID/MASK 任一被改写即校验失败；跨轮/跨会话 token 一律校验失败。"
+  },
+
+  "analysis": {
+    "_goal": "让模型能在不含真实数据的前提下做分类/分组/排序/趋势/量级/占比分析。",
+    "consistency": true,
+    "_consistency_note": "同一(类型,原值)在同一轮内恒为同一占位符 → 可 group by / 去重 / 跨句关联。跨轮不保持一致（轮次隔离）。",
+    "order_preserving": true,
+    "_order_note": "数值/日期伪值严格保序且同量级 → 大小比较、趋势升降、量级判断可用。",
+    "numeric_transform": "monotone_bounded",
+    "_transform_note": "默认 monotone_bounded：y = a·x·(1+e·sin(φ+k·ln(1+x)))，a∈[0.80,1.25]，e=0.06，k=0.6。严格单调递增 → 保序；相对偏差有界 → 大小量级不失真；比例被轻微非线性扰动 → 不泄露真实数值。a/φ 由本轮会话密钥派生，跨轮必变。",
+    "affine": false,
+    "_affine_note": "实验性，默认关闭。置 true 时切换为 y = a·x + b；会泄露线性比例且把小额压成同量级，损害『量级判断』。属弱脱敏，须显式确认后开启。",
+    "derived_strategy": "recompute",
+    "_recompute_note": "已决策（可还原，主路径）：派生数值用『计算式锚定 + 本地真实值重算』精确还原。模型须把计算依据写成 ⟦CALC:@0001 + @0003⟧（@ 后为占位符 ID，运算限 + - * / 括号与数字常量），本地用映射表里的真实值在白名单 AST 表达式求值器中确定性重算，得到精确真实结果。模型侧只见假值与 ID，脱敏不破；非猜测、无损。无法解析/引用未知 ID/非数值类型 → 判『还原失败』并原样保留，绝不猜测。",
+    "derived_restore": false,
+    "_derived_note": "辅助（非主路径）：无计算式锚定的裸派生数值，用逆变换给『估算值，非原值』，默认关闭、须标注人工复核。精确可还原请走 derived_strategy=recompute。"
+  },
+
+  "vault": {
+    "backend": "memory",
+    "_backend_note": "已决策（『脱敏的数据只对本次还原』）：默认 memory —— 映射表只在进程内存、零落盘，本轮还原后即销毁，磁盘上不留任何可复原数据。可选 file：本轮映射加密落盘，仅用于『进程崩溃后仍需还原本轮』，轮次结束即删除该文件。",
+    "path": "~/.sensguard/vault.enc",
+    "per_session_file": true,
+    "_per_session_note": "file 后端下每轮一个文件 <path.parent>/sessions/<session_id>.enc，避免轮次互相覆盖；关闭则用单一 path（兼容旧版）。",
+    "encrypt": true,
+    "cipher": "auto",
+    "_cipher_note": "已决策：认证加密三格式，写入取其一、读取全兼容（保证跨版本可还原）。v3 aesgcm = AES-256-GCM（cryptography，12字节nonce，AAD=session_id，16字节tag）；v2 stdlib = 零依赖 HMAC-SHA256 Encrypt-then-MAC（enc/mac 子密钥分离、32字节全tag、AAD=session_id、hmac.compare_digest 常量时间比较）；v1 = 首版 XOR+HMAC（仅读，兼容旧数据）。auto = 有 cryptography 用 v3，否则 v2；显式指定 aesgcm 但缺库时明确报错，不静默降级。",
+    "key_source": "auto",
+    "key_env": "SENSGUARD_KEY",
+    "master_key_path": "~/.sensguard/master.key",
+    "_key_note": "已决策（可还原）：auto = 优先环境变量 key_env；否则 memory 后端用进程内随机主密钥（不落盘，因映射本就不落盘）；file 后端用本机持久主密钥文件（0600，首次自动生成 32 字节，之后复用）→ 本轮内跨进程重启仍可还原。可选 env（强制环境变量，缺则拒绝启动，避免不可还原）/ file（强制本地文件）。注意：主密钥不是假名，配合每轮随机 salt 不会造成跨轮可关联。",
+    "ttl_seconds": 3600,
+    "_ttl_note": "已决策：有限 TTL（默认 3600 秒）。>0 为本轮最长可还原时长；<=0 视为已过期、拒绝还原。不使用『永不过期』，避免旧轮次映射长期驻留。",
+    "purge_on_restore": true,
+    "_purge_note": "已决策（『只对本次还原』）：after_receive 成功后立即销毁本轮映射（内存 + 文件）。失败时不销毁，允许用 expect_ids 子集重试。需要重复还原/人工复核时对该次调用传 keep_session=true，或临时关掉本项。",
+    "single_active_round": true,
+    "_single_note": "已决策：未显式传 session_id 的 before_send 开启新轮次前，先销毁上一个未完成还原的自动轮次 → 任意时刻最多一个自动轮次可还原。并发多轮请显式传各自 session_id（此时不自动销毁）。"
+  },
+
+  "restore": {
+    "strict": true,
+    "allow_partial": false,
+    "on_failure": "keep_original",
+    "_on_failure_note": "固定策略：任一异常即标记『还原失败』，原样保留模型返回内容，绝不猜测还原。",
+    "expect_ids": "all",
+    "_expect_note": "默认要求本轮发出的全部锚点都在返回文本中原样出现（满足『缺失即失败』）。若模型常省略部分字段，可在 after_receive 显式传 expect_ids 子集，或用 ⟦CALC:...⟧ 计算式引用。",
+    "multi_round": "isolated",
+    "_multi_note": "已决策：默认轮次隔离（isolated）—— 每次未显式传 session_id 的 before_send 都是全新轮次、全新 salt、全新指代。显式传同一 session_id 可在一轮内多轮对话续用同一映射（同 salt，历史引用仍可还原）；该轮已完成还原后再用同一 ID 视为开启新轮次。",
+    "streaming": "buffer_full_text",
+    "_stream_note": "已决策：流式返回先缓冲完整文本再 after_receive（见 SensGuard.restore_stream）；占位符可能跨 chunk 边界，逐 chunk 还原会误判『改写/截断』。",
+    "recompute_calcs": true,
+    "_recompute_note": "已决策（可还原）：after_receive / secure_call 在对 ⟦SG:...⟧ 校验前，先对 ⟦CALC:...⟧ 做本地真实值精确重算；无法重算则判『还原失败』并原样保留。"
+  },
+
+  "llm": {
+    "_status": "接口契约已定；具体参数由宿主注入（待填，不编造）",
+    "provider": "<PLACEHOLDER: local / openai-compatible / custom>",
+    "base_url": "<PLACEHOLDER: 例如 http://127.0.0.1:11434>",
+    "model": "<PLACEHOLDER: 本地模型名>",
+    "api_key_env": "<PLACEHOLDER: 本地服务通常无需>",
+    "enforce_local": true,
+    "allow_remote": false,
+    "allowed_hosts": ["127.0.0.1", "localhost", "::1"],
+    "_guard_note": "已决策（『还是要本地』/ 脱敏优先）：默认强制本地端点——由 guard_transport(base_url) 校验 host 白名单，非本地且未显式 allow_remote=true 时拒绝外发；base_url 仍是占位符时给出告警（宿主须自行确认指向本地）。插件本身零网络请求；Python 层仅为防呆+自检，真正的网络出口白名单由宿主/防火墙负责。",
+    "system_prompt_hint": "请原样保留文中所有 ⟦SG:...⟧ 标记，不要改写、简写、翻译或删除；可基于标记内的数值做分析，引用时请连同完整标记一起写出。若你基于这些数值计算出新结果（求和/平均/占比/差值等），请把计算依据写成 ⟦CALC:@0001 + @0003⟧ 形式（@ 后为占位符 ID，可用 + - * / 与括号、数字常量），不要只写一个裸数字——本地会用真实值精确重算并还原。"
+  }
+}

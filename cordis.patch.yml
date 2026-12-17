@@ -1,0 +1,6 @@
+# dsh-sensguard — 把 Host 插件插入当前 profile 的插件树。
+# name 必须等于 package.json 的 name；loader 从 profile 的 node_modules 解析。
+- insert:
+    - id: dsh-plugin-sensguard
+      name: dsh-sensguard
+      config: {}

@@ -1,0 +1,36 @@
+{
+  "name": "dsh-sensguard",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Purely local sensitive-data masking/assembly: model-free, provider-free, network-free file workflow (mask/assemble), plus two optional interception nodes and a non-enforced chat adapter.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "python",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "adapter.js",
+    "adapter.config.json",
+    "test_adapter.mjs",
+    "test_guard.mjs",
+    "verify_live.mjs",
+    "test_apply.mjs"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
